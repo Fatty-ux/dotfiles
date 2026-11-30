@@ -53,6 +53,7 @@ cups
 cups-filters
 cups-pdf
 device-mapper
+dialog
 diffutils
 discord
 dmidecode
@@ -79,6 +80,7 @@ foomatic-db-gutenprint-ppds
 foomatic-db-nonfree
 foomatic-db-nonfree-ppds
 foomatic-db-ppds
+freerdp
 fsarchiver
 fuse2
 fwupd
@@ -153,6 +155,7 @@ mangohud
 mdadm
 meld
 mesa-utils
+meson
 micro
 mkinitcpio
 modemmanager
@@ -173,6 +176,7 @@ nss-mdns
 nvidia-settings
 nvidia-utils
 nwg-displays
+openbsd-netcat
 opencl-nvidia
 openrgb
 openssh
@@ -183,6 +187,7 @@ partitionmanager
 paru
 pavucontrol
 perl
+perl-image-exiftool
 phonon-qt6-vlc
 pipewire-alsa
 pipewire-pulse
@@ -202,6 +207,7 @@ pokemon-colorscripts-git
 poppler-glib
 power-profiles-daemon
 powerdevil
+proton-cachyos-native
 protonup-qt
 pv
 python
@@ -213,6 +219,7 @@ rebuild-detector
 reflector
 ripgrep
 rsync
+rustup
 s-nail
 sbctl
 sg3_utils
@@ -241,6 +248,7 @@ ttf-opensans
 tumbler
 ufw
 ufw-extras
+umu-launcher
 unrar
 unzip
 upower
@@ -255,6 +263,7 @@ vulkan-icd-loader
 wf-recorder
 wget
 which
+winetricks
 wireplumber
 wpa_supplicant
 xarchiver
