@@ -21,6 +21,8 @@ btop
 btrfs-assistant
 btrfs-progs
 cachy-update
+cachyos-eac-grub-hook
+cachyos-eac-signing-key
 cachyos-emerald-kde-theme-git
 cachyos-fish-config
 cachyos-grub-theme
@@ -108,6 +110,7 @@ hwdetect
 hwinfo
 hyprlock
 hyprpaper
+hyprpolkitagent
 hyprsunset
 inetutils
 intel-ucode
@@ -139,6 +142,8 @@ libratbag
 librewolf
 libva-nvidia-driver
 linux-cachyos
+linux-cachyos-eac
+linux-cachyos-eac-nvidia-open
 linux-cachyos-headers
 linux-cachyos-lts
 linux-cachyos-lts-headers
@@ -157,6 +162,7 @@ meld
 mesa-utils
 meson
 micro
+mingw-w64-gcc
 mkinitcpio
 modemmanager
 mtools
@@ -208,6 +214,7 @@ poppler-glib
 power-profiles-daemon
 powerdevil
 proton-cachyos-native
+proton-cachyos-slr
 protonup-qt
 pv
 python
@@ -222,6 +229,7 @@ rsync
 rustup
 s-nail
 sbctl
+sbsigntools
 sg3_utils
 shelly
 shelly-flatpak-backend
@@ -234,12 +242,14 @@ steam
 sudo
 sysfsutils
 system-config-printer
+systemd-boot-cachyos-signed
 tailscale
 tesseract-data-eng
 texinfo
 thunar
 thunar-archive-plugin
 thunar-volman
+tpm2-tools
 ttf-bitstream-vera
 ttf-dejavu
 ttf-liberation
@@ -263,6 +273,7 @@ vulkan-icd-loader
 wf-recorder
 wget
 which
+wine-cachyos
 winetricks
 wireplumber
 wpa_supplicant
