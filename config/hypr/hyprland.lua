@@ -27,3 +27,5 @@ hl.window_rule({
     match = { class = "^recomplauncher$" },
     tile = true,
 })
+hl.window_rule({ match = { class = "^THE_CLASS$", fullscreen = true }, confine_pointer = true })
+
