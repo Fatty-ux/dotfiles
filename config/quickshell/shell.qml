@@ -9047,55 +9047,6 @@ ShellRoot {
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 20
                     spacing: 14
-
-                    // ---------- Open apps (close / force close) ----------
-                    Flickable {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                        visible: !launcher.floating && Hyprland.toplevels.values.length > 0
-                        contentWidth: openRow.width
-                        clip: true
-                        Row {
-                            id: openRow
-                            spacing: 6
-                            Repeater {
-                                model: Hyprland.toplevels.values
-                                delegate: Rectangle {
-                                    id: openChip
-                                    required property var modelData
-                                    width: 220
-                                    height: 34
-                                    radius: 10
-                                    color: root.dark ? "#33ffffff" : "#22000000"
-                                    Text {
-                                        x: 10
-                                        width: 140
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        elide: Text.ElideRight
-                                        text: openChip.modelData.title
-                                        color: root.dark ? "white" : "black"
-                                        font.pixelSize: 12
-                                    }
-                                    Row {
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: 4
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 4
-                                        IconButton {
-                                            theme: root; label: "✕"; implicitWidth: 28; implicitHeight: 26
-                                            onClicked: if (openChip.modelData.wayland) openChip.modelData.wayland.close()
-                                        }
-                                        IconButton {
-                                            theme: root; label: "☠"; implicitWidth: 28; implicitHeight: 26
-                                            onClicked: Quickshell.execDetached(["python3", "-c",
-                                                "import json,os,signal,subprocess,sys\nfor c in json.loads(subprocess.check_output(['hyprctl','clients','-j'])):\n    if c['address'].removeprefix('0x') == sys.argv[1].removeprefix('0x') and c['pid'] > 1: os.kill(c['pid'], signal.SIGKILL)",
-                                                openChip.modelData.address])
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                     visible: !root.gamesMode && !root.storeMode
                     opacity: launcher.grown ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: launcher.grown ? root.animMs * 3 : root.animMs; easing.type: Easing.OutCubic } }

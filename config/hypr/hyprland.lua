@@ -29,3 +29,4 @@ hl.window_rule({
 })
 hl.window_rule({ match = { class = "^fortniteclient.*", fullscreen = true }, confine_pointer = true })
 
+hl.on("hyprland.start", function() hl.exec_cmd("sh -c \"sleep 3; xrandr --output DP-2 --primary\"") end)
