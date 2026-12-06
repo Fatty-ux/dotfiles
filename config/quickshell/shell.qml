@@ -1383,6 +1383,51 @@ ShellRoot {
         if (changed) saveDesk(map);
     }
 
+    // Safety net: a workspace that has windows in it but isn't in the saved desktop list (the list was
+    // lost, or a window was sent to a workspace by hand) gets added as a desktop, so nothing becomes
+    // unreachable from the switcher. It has to be seen missing twice in a row (about 16 seconds), so a
+    // desktop being deleted, whose windows are still moving out, is left alone.
+    property var orphanSeen: ({})
+    function adoptOrphans() {
+        if (deskCount === 0) return;
+        const map = copyMap();
+        const known = {};
+        for (const k in map)
+            for (let i = 0; i < map[k].length; i++) known[map[k][i]] = true;
+        const now = {};
+        let changed = false;
+        const list = Hyprland.workspaces.values;
+        for (let i = 0; i < list.length; i++) {
+            const ws = list[i];
+            if (ws.id <= 0 || known[ws.id] || !ws.monitor || !map[ws.monitor.name]) continue;
+            if (ws.toplevels.values.length === 0) continue;
+            now[ws.id] = true;
+            if (orphanSeen[ws.id]) {
+                map[ws.monitor.name].push(ws.id);
+                known[ws.id] = true;
+                changed = true;
+            }
+        }
+        orphanSeen = now;
+        if (!changed) return;
+        // keep every monitor's list the same length
+        let count = 0;
+        for (let s = 0; s < Quickshell.screens.length; s++)
+            count = Math.max(count, (map[Quickshell.screens[s].name] || []).length);
+        for (let s = 0; s < Quickshell.screens.length; s++) {
+            const name = Quickshell.screens[s].name;
+            if (!map[name]) continue;
+            while (map[name].length < count) map[name].push(freeId(map));
+        }
+        saveDesk(map);
+    }
+    Timer {
+        interval: 8000
+        repeat: true
+        running: Hyprland.workspaces.values.length > 0 && root.deskCount > 0
+        onTriggered: root.adoptOrphans()
+    }
+
     // A monitor plugged in later gets linked too
     Connections {
         target: Quickshell
