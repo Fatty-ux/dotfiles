@@ -920,6 +920,13 @@ ShellRoot {
     // ---------- Notifications ----------
     // This replaces mako/dunst while Quickshell is running (only one can own notifications)
     property int toastSeq: 0
+    // A fullscreen app or game has focus. While it does, no pop-ups are allowed to appear: a new
+    // overlay window can make Hyprland let go of the game's mouse lock.
+    readonly property bool gameFullscreen: {
+        const t = ToplevelManager.activeToplevel;
+        return !!t && t.fullscreen === true;
+    }
+
     ListModel { id: toastModel }
 
     NotificationServer {
@@ -11536,7 +11543,7 @@ ShellRoot {
     // ---------- Notification pop-ups (top right) ----------
     PanelWindow {
         id: toastWin
-        visible: toastModel.count > 0
+        visible: toastModel.count > 0 && !root.gameFullscreen
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-toast"
         exclusionMode: ExclusionMode.Ignore
