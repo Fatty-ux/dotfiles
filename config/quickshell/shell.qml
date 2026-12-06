@@ -2522,17 +2522,6 @@ ShellRoot {
             updAurRun.running = true;
             return;
         }
-        // updates only run on the schedule (the 1st and 15th): the button won't start another within 2 weeks
-        if ((updState === "ok" || updState === "restart") && updStateAt > 0) {
-            const days = Math.floor((Date.now() - updStateAt) / 86400000);
-            if (days < 14) {
-                root.toastSeq += 1;
-                toastModel.append({ tid: root.toastSeq, nid: -1, appName: "JoeOS", critical: false,
-                    summary: "Updated " + (days < 1 ? "today" : days + (days === 1 ? " day ago" : " days ago")),
-                    body: "Automatic updates run about every 2 weeks (the 1st and 15th), so this one is skipped." });
-                return;
-            }
-        }
         updRunning = true;
         updState = "running";
         Quickshell.execDetached(["sh", "-c", "systemctl start --no-block joeos-update.service; "
