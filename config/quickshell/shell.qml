@@ -748,6 +748,28 @@ ShellRoot {
         return out;
     }
 
+    // Open windows whose app is not pinned, grouped by app (one tile per app, with a count when it has several windows)
+    readonly property var activeWindows: {
+        pins.adapter.pinned;
+        const groups = [], byKey = {};
+        const list = Hyprland.toplevels.values;
+        for (let i = 0; i < list.length; i++) {
+            const t = list[i];
+            const o = t.lastIpcObject || {};
+            if (o.mapped === false) continue;
+            const cls = o["class"] || (t.wayland ? t.wayland.appId : "") || "";
+            if (cls !== "" && isPinned(cls)) continue;
+            const key = cls !== "" ? cls.toLowerCase() : "win:" + t.address;
+            if (byKey[key] === undefined) {
+                byKey[key] = groups.length;
+                groups.push({ cls: cls, wins: [t] });
+            } else {
+                groups[byKey[key]].wins.push(t);
+            }
+        }
+        return groups;
+    }
+
     function isPinned(appId) {
         const list = pins.adapter.pinned;
         const id = appId.toLowerCase();
@@ -8986,6 +9008,44 @@ ShellRoot {
                 menuItems = out;
             }
 
+            // hover label for the open apps (drawn above the bar, so the scrolling bar doesn't cut it off)
+            property string tipText: ""
+            property real tipX: 0
+            function setTip(item, text) {
+                if (text === "") { tipText = ""; return; }
+                tipX = item.mapToItem(card, item.width / 2, 0).x;
+                tipText = text;
+            }
+
+            // right-click menu for the open (not pinned) apps
+            function openActiveMenu(item, grp) {
+                const wins = grp.wins;
+                let target = wins[0];
+                for (let i = 0; i < wins.length; i++)
+                    if (wins[i].wayland && wins[i].wayland.activated) { target = wins[i]; break; }
+                const pids = [];
+                for (let i = 0; i < wins.length; i++) {
+                    const pid = (wins[i].lastIpcObject || {}).pid || 0;
+                    if (pid > 1 && pids.indexOf(String(pid)) < 0) pids.push(String(pid));
+                }
+                const out = [];
+                out.push({ text: "Close window", danger: true, action: () => { if (target.wayland) target.wayland.close(); } });
+                if (wins.length > 1)
+                    out.push({ text: "Close all " + wins.length + " windows", danger: true,
+                               action: () => { for (const w of wins) if (w.wayland) w.wayland.close(); } });
+                if (pids.length > 0)
+                    // asks again first, so it can't be hit by accident
+                    out.push({ text: "Force quit…", danger: true, action: () => {
+                        launcher.menuItems = [
+                            { text: "Really force quit?", action: () => {} },
+                            { text: "Yes, force quit", danger: true, action: () => Quickshell.execDetached(["kill", "-9"].concat(pids)) },
+                            { text: "Cancel", action: () => {} }
+                        ];
+                    } });
+                menuX = item.mapToItem(card, item.width / 2, 0).x;
+                menuItems = out;
+            }
+
             function togglePin(entry) {
                 const key = pinKey(entry);
                 if (key === "") return;
@@ -9047,6 +9107,7 @@ ShellRoot {
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 20
                     spacing: 14
+
                     visible: !root.gamesMode && !root.storeMode
                     opacity: launcher.grown ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: launcher.grown ? root.animMs * 3 : root.animMs; easing.type: Easing.OutCubic } }
@@ -9392,9 +9453,144 @@ ShellRoot {
                             Row {
                                 id: taskRow
                                 // centred in the space next to Games, or starts at the left and scrolls if there are lots
-                                x: Math.max(0, (taskFlick.width - width) / 2)
+                                x: root.activeWindows.length > 0 ? 0 : Math.max(0, (taskFlick.width - width) / 2)
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 10
+
+                                // open apps that aren't pinned, first (left): click to switch, X to close,
+                                // right-click for more (close all / force quit), count badge when an app has several windows
+                                Repeater {
+                                    model: root.activeWindows
+
+                                    delegate: Item {
+                                        id: apin
+                                        required property var modelData
+                                        readonly property var wins: modelData.wins
+                                        readonly property string cls: modelData.cls
+                                        readonly property var entry: {
+                                            DesktopEntries.applications.values;
+                                            return cls !== "" ? DesktopEntries.heuristicLookup(cls) : null;
+                                        }
+                                        readonly property bool isActive: {
+                                            for (let i = 0; i < wins.length; i++)
+                                                if (wins[i].wayland && wins[i].wayland.activated) return true;
+                                            return false;
+                                        }
+                                        // the window the X closes: the focused one, else the first
+                                        readonly property var target: {
+                                            for (let i = 0; i < wins.length; i++)
+                                                if (wins[i].wayland && wins[i].wayland.activated) return wins[i];
+                                            return wins[0];
+                                        }
+                                        readonly property string label: {
+                                            const name = entry ? entry.name : (cls !== "" ? cls : "App");
+                                            const t = target.title || "";
+                                            const base = (t !== "" && t.trim() !== name) ? name + " — " + t.trim() : name;
+                                            return wins.length > 1 ? base + "  (" + wins.length + " windows)" : base;
+                                        }
+                                        width: 60
+                                        height: 60
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: 16
+                                            color: apinMouse.containsMouse ? root.overlay : (apin.isActive ? root.surface : "transparent")
+                                            border.width: apin.isActive ? 2 : 0
+                                            border.color: root.accent
+                                            Behavior on color { ColorAnimation { duration: root.animMs } }
+                                        }
+                                        IconImage {
+                                            anchors.centerIn: parent
+                                            implicitSize: 42
+                                            scale: apinMouse.pressed ? 0.85 : (apinMouse.containsMouse ? 1.15 : 1)
+                                            Behavior on scale { NumberAnimation { duration: root.animMs; easing.type: Easing.OutBack } }
+                                            source: Quickshell.iconPath(apin.entry ? apin.entry.icon : (apin.cls !== "" ? apin.cls : "application-x-executable"), "application-x-executable")
+                                        }
+                                        Rectangle {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.bottom: parent.bottom
+                                            anchors.bottomMargin: 2
+                                            width: apin.isActive ? 14 : 5
+                                            height: 3
+                                            radius: 2
+                                            color: root.accent
+                                        }
+                                        // how many windows, when there are several
+                                        Rectangle {
+                                            visible: apin.wins.length > 1
+                                            anchors.bottom: parent.bottom
+                                            anchors.right: parent.right
+                                            anchors.bottomMargin: 6
+                                            anchors.rightMargin: 4
+                                            width: Math.max(16, countText.implicitWidth + 8)
+                                            height: 16
+                                            radius: 8
+                                            color: root.accent
+                                            Text {
+                                                id: countText
+                                                anchors.centerIn: parent
+                                                text: String(apin.wins.length)
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                                color: root.bg
+                                            }
+                                        }
+                                        MouseArea {
+                                            id: apinMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                                            onContainsMouseChanged: launcher.setTip(apin, containsMouse ? apin.label : "")
+                                            onClicked: mouse => {
+                                                if (mouse.button === Qt.RightButton) {
+                                                    launcher.setTip(apin, "");
+                                                    launcher.openActiveMenu(apin, apin.modelData);
+                                                    return;
+                                                }
+                                                if (mouse.button === Qt.MiddleButton) {
+                                                    if (apin.target.wayland) apin.target.wayland.close();
+                                                    return;
+                                                }
+                                                root.launcherOpen = false;
+                                                // several windows: go to the next one each click
+                                                let next = 0;
+                                                for (let i = 0; i < apin.wins.length; i++)
+                                                    if (apin.wins[i].wayland && apin.wins[i].wayland.activated) { next = (i + 1) % apin.wins.length; break; }
+                                                if (apin.wins[next].wayland) apin.wins[next].wayland.activate();
+                                            }
+                                        }
+                                        // small X in the corner to close it (shows when you hover)
+                                        Rectangle {
+                                            visible: apinMouse.containsMouse || xMouse.containsMouse
+                                            anchors.top: parent.top
+                                            anchors.right: parent.right
+                                            width: 18
+                                            height: 18
+                                            radius: 9
+                                            color: xMouse.containsMouse ? "#e5484d" : root.surface
+                                            border.width: 1
+                                            border.color: root.glassEdge
+                                            Text { anchors.centerIn: parent; text: "✕"; font.pixelSize: 10; color: xMouse.containsMouse ? "white" : root.muted }
+                                            MouseArea {
+                                                id: xMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: if (apin.target.wayland) apin.target.wayland.close()
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // a thin line between the open apps and the pinned ones
+                                Rectangle {
+                                    visible: root.activeWindows.length > 0 && pins.adapter.pinned.length > 0
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 1
+                                    height: 36
+                                    color: root.glassEdge
+                                }
 
                                 Repeater {
                                     model: pins.adapter.pinned
@@ -10683,6 +10879,31 @@ ShellRoot {
                                 }
                             }
                         }
+                    }
+                }
+
+                // ---- hover label for open apps ----
+                Rectangle {
+                    visible: launcher.tipText !== "" && launcher.menuItems.length === 0
+                    x: Math.max(10, Math.min(card.width - width - 10, launcher.tipX - width / 2))
+                    y: card.height - 104 - height
+                    width: Math.min(360, tipLabel.implicitWidth + 24)
+                    height: 28
+                    radius: 10
+                    color: root.bg
+                    border.width: 1
+                    border.color: root.glassEdge
+                    z: 49
+                    Text {
+                        id: tipLabel
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        text: launcher.tipText
+                        color: root.fg
+                        font.pixelSize: 12
                     }
                 }
 
