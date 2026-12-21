@@ -131,6 +131,7 @@ konsole
 kscreen
 kwallet-pam
 kwalletmanager
+kwin-scripts-krohnkite-git
 less
 lib32-nvidia-utils
 lib32-opencl-nvidia

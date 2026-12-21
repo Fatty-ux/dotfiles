@@ -2471,7 +2471,7 @@ ShellRoot {
         interval: 700           // a moment for the save to finish
         onTriggered: Quickshell.execDetached(["sh", "-c",
             'a="$1"; log="$HOME/.cache/joeos/power.log"; mkdir -p "${log%/*}"; '
-            + 'fail() { echo "$(date) $a: $1" >> "$log"; notify-send -a JoeOS "Could not $a" "$1" 2>/dev/null; }; '
+            + 'fail() { echo "$(date) $a: $1" >> "$log"; notify-send -a JoeOS "Could not ${what:-$a}" "$1" 2>/dev/null; }; '
             + 'case "$a" in '
             + '  logout) '
             + '    if command -v hyprshutdown >/dev/null 2>&1; then hyprshutdown && exit 0; fi; '
@@ -2482,6 +2482,15 @@ ShellRoot {
             + '  reboot|poweroff) '
             + '    out=$(systemctl "$a" 2>&1) && exit 0; '
             + '    out2=$(systemctl "$a" --check-inhibitors=no 2>&1) && exit 0; '
+            + '    fail "${out2:-$out}" ;; '
+            // Windows: tell the firmware to start Windows on the next boot only, then restart
+            + "  windows) what='switch to Windows'; "
+            + "    id=$(LC_ALL=C efibootmgr | awk '/Windows Boot Manager/ {print substr($1,5,4); exit}'); "
+            + '    [ -n "$id" ] || { fail "No Windows Boot Manager entry found (check: efibootmgr)"; exit 1; }; '
+            + '    systemctl --user start hyprpolkitagent >/dev/null 2>&1; '     // shows the password box
+            + '    out=$(pkexec efibootmgr -n "$id" 2>&1) || { fail "$out"; exit 1; }; '
+            + '    out=$(systemctl reboot 2>&1) && exit 0; '
+            + '    out2=$(systemctl reboot --check-inhibitors=no 2>&1) && exit 0; '
             + '    fail "${out2:-$out}" ;; '
             + 'esac', "sh", action])
     }
@@ -6487,6 +6496,12 @@ ShellRoot {
                                                         Layout.fillWidth: true
                                                         label: "Reboot"
                                                         onConfirmed: root.powerAction("reboot")
+                                                    }
+                                                    ConfirmButton {
+                                                        theme: root
+                                                        Layout.fillWidth: true
+                                                        label: "Windows"
+                                                        onConfirmed: root.powerAction("windows")
                                                     }
                                                     ConfirmButton {
                                                         theme: root
