@@ -2479,6 +2479,10 @@ ShellRoot {
             + '    out=$(hyprctl dispatch "hl.dsp.exit()" 2>&1); [ "$(printf "%s\\n" "$out" | tail -n 1)" = ok ] && exit 0; '
             + '    [ -n "$XDG_SESSION_ID" ] && loginctl terminate-session "$XDG_SESSION_ID" 2>/dev/null && exit 0; '
             + '    fail "$out" ;; '
+            // KDE: log out of Hyprland and go straight into Plasma
+            + "  plasma) what='switch to KDE'; "
+            + '    out=$(PATH="$HOME/.local/bin:$PATH" joeos-switch plasma 2>&1) && exit 0; '
+            + '    fail "$out" ;; '
             + '  reboot|poweroff) '
             + '    out=$(systemctl "$a" 2>&1) && exit 0; '
             + '    out2=$(systemctl "$a" --check-inhibitors=no 2>&1) && exit 0; '
@@ -6490,6 +6494,12 @@ ShellRoot {
                                                         Layout.fillWidth: true
                                                         label: "Log out"
                                                         onConfirmed: root.powerAction("logout")
+                                                    }
+                                                    ConfirmButton {
+                                                        theme: root
+                                                        Layout.fillWidth: true
+                                                        label: "KDE Plasma"
+                                                        onConfirmed: root.powerAction("plasma")
                                                     }
                                                     ConfirmButton {
                                                         theme: root

@@ -51,7 +51,7 @@ copy "$HOME/.config/gtk-3.0/settings.ini" "config/gtk-3.0/settings.ini"
 copy "$HOME/.config/Kvantum"              "config/Kvantum"
 copy "$HOME/.config/qt6ct"                "config/qt6ct"
 # the JoeOS setup scripts
-for s in login-wallpaper-setup dolphin-glass-setup thunar-setup; do
+for s in login-wallpaper-setup dolphin-glass-setup thunar-setup joeos-switch; do
     [ -n "$(command -v "$s")" ] && copy "$(command -v "$s")" "bin/$s"
 done
 # list of every installed app, for setting up a new computer
