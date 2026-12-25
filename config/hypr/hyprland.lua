@@ -28,5 +28,5 @@ hl.window_rule({
     tile = true,
 })
 
-hl.on("hyprland.start", function() hl.exec_cmd("sh -c \"sleep 3; xrandr --output DP-2 --primary\"") end)
+-- (the Monitors menu does this now) hl.on("hyprland.start", function() hl.exec_cmd("sh -c \"sleep 3; xrandr --output DP-2 --primary\"") end)
 hl.window_rule({ match = { fullscreen = true }, confine_pointer = true })

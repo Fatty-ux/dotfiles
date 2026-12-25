@@ -12541,7 +12541,7 @@ ShellRoot {
     onLyricsOpenChanged: {
         if (!lyricsOpen) return;
         fetchLyrics();
-        if (leftTab === "monitors") { Hyprland.refreshMonitors(); nwgCheck.running = true; }
+        if (leftTab === "monitors") { monSvc.refresh(); }
     }
 
     // colours for the lyrics, taken from the theme (and the wallpaper on the neutral glass theme)
@@ -13387,36 +13387,18 @@ ShellRoot {
         }
     }
 
-    // ----- Monitors tab -----
-    property bool hasNwgDisplays: true
-    // everything the Monitors tab shows, read from Hyprland
-    readonly property var monInfo: {
-        const out = [], ms = Hyprland.monitors.values;
-        for (let i = 0; i < ms.length; i++) {
-            const m = ms[i], o = m.lastIpcObject || {};
-            const sc = m.scale || o.scale || 1;
-            const rot = (o.transform || 0) % 2 === 1;
-            const w = m.width || o.width || 1920, h = m.height || o.height || 1080;
-            out.push({
-                name: m.name,
-                model: (o.make ? o.make + " " : "") + (o.model || ""),
-                width: w, height: h,
-                hz: o.refreshRate || 0,
-                scale: Math.round(sc * 100) / 100,
-                x: m.x !== undefined ? m.x : (o.x || 0),
-                y: m.y !== undefined ? m.y : (o.y || 0),
-                lw: (rot ? h : w) / sc, lh: (rot ? w : h) / sc,     // size on the desktop
-                focused: m.focused
-            });
+    // ----- Monitors tab (MonitorService.qml + scripts/monitors.py) -----
+    MonitorService {
+        id: monSvc
+        theme: root
+        // Hyprland re-read its config, so put back what the bar had changed live
+        onHyprReloaded: {
+            root.applyInput();
+            displayRestore.restart();
+            if (root.gameMode) root.gameModeChanged();
         }
-        return out;
     }
-    Process {
-        id: nwgCheck
-        command: ["sh", "-c", "command -v nwg-displays >/dev/null && echo yes || echo no"]
-        stdout: StdioCollector { onStreamFinished: root.hasNwgDisplays = text.trim() === "yes" }
-    }
-    onLeftTabChanged: if (leftTab === "monitors") { Hyprland.refreshMonitors(); nwgCheck.running = true; }
+    onLeftTabChanged: if (leftTab === "monitors") monSvc.refresh()
 
     // ----- Display tab: screen colours (a Hyprland screen shader) -----
     readonly property int dispSat: pins.adapter.dispSat
@@ -14123,179 +14105,8 @@ ShellRoot {
                                 }
                             }
 
-                            // ===== Monitors =====
-                            Flickable {
-                                clip: true
-                                contentWidth: width
-                                contentHeight: monCol.implicitHeight
-                                boundsBehavior: Flickable.StopAtBounds
-
-                                ColumnLayout {
-                                    id: monCol
-                                    width: parent.width
-                                    spacing: 12
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Text { Layout.fillWidth: true; text: "Monitors"; color: root.fg; font.pixelSize: 17; font.bold: true }
-                                        Text {
-                                            text: root.monInfo.length + (root.monInfo.length === 1 ? " screen" : " screens")
-                                            color: root.muted
-                                            font.pixelSize: 12
-                                        }
-                                    }
-
-                                    // ---- a little map of how your screens are arranged ----
-                                    Rectangle {
-                                        id: monMap
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 150
-                                        radius: 18
-                                        color: root.surface
-                                        border.width: 1
-                                        border.color: root.glassEdge
-                                        readonly property var box: {
-                                            const ms = root.monInfo;
-                                            if (ms.length === 0) return { x: 0, y: 0, w: 1, h: 1 };
-                                            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-                                            for (const m of ms) {
-                                                x0 = Math.min(x0, m.x); y0 = Math.min(y0, m.y);
-                                                x1 = Math.max(x1, m.x + m.lw); y1 = Math.max(y1, m.y + m.lh);
-                                            }
-                                            return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
-                                        }
-                                        readonly property real k: Math.min((width - 30) / box.w, (height - 30) / box.h)
-                                        readonly property real offX: (width - box.w * k) / 2
-                                        readonly property real offY: (height - box.h * k) / 2
-
-                                        Repeater {
-                                            model: root.monInfo
-                                            delegate: Rectangle {
-                                                id: mm
-                                                required property var modelData
-                                                required property int index
-                                                x: monMap.offX + (mm.modelData.x - monMap.box.x) * monMap.k + 2
-                                                y: monMap.offY + (mm.modelData.y - monMap.box.y) * monMap.k + 2
-                                                width: mm.modelData.lw * monMap.k - 4
-                                                height: mm.modelData.lh * monMap.k - 4
-                                                radius: 8
-                                                color: mm.modelData.focused ? root.accent : root.overlay
-                                                border.width: 1
-                                                border.color: root.glassEdge
-                                                Column {
-                                                    anchors.centerIn: parent
-                                                    Text {
-                                                        anchors.horizontalCenter: parent.horizontalCenter
-                                                        text: mm.index + 1
-                                                        color: mm.modelData.focused ? root.bg : root.fg
-                                                        font.pixelSize: 20
-                                                        font.bold: true
-                                                    }
-                                                    Text {
-                                                        anchors.horizontalCenter: parent.horizontalCenter
-                                                        text: mm.modelData.name
-                                                        color: mm.modelData.focused ? root.bg : root.muted
-                                                        font.pixelSize: 10
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // ---- details for each screen ----
-                                    Repeater {
-                                        model: root.monInfo
-                                        delegate: HubCard {
-                                            id: mc
-                                            required property var modelData
-                                            required property int index
-                                            theme: root
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 64
-                                            radius: 16
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.margins: 12
-                                                spacing: 12
-                                                Rectangle {
-                                                    Layout.preferredWidth: 36
-                                                    Layout.preferredHeight: 36
-                                                    radius: 18
-                                                    color: mc.modelData.focused ? root.accent : root.overlay
-                                                    Text {
-                                                        anchors.centerIn: parent
-                                                        text: mc.index + 1
-                                                        color: mc.modelData.focused ? root.bg : root.fg
-                                                        font.pixelSize: 15
-                                                        font.bold: true
-                                                    }
-                                                }
-                                                ColumnLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 2
-                                                    Text {
-                                                        Layout.fillWidth: true
-                                                        text: mc.modelData.name + (mc.modelData.model ? "  ·  " + mc.modelData.model : "")
-                                                        color: root.fg
-                                                        font.pixelSize: 13
-                                                        font.bold: true
-                                                        elide: Text.ElideRight
-                                                    }
-                                                    Text {
-                                                        Layout.fillWidth: true
-                                                        text: mc.modelData.width + "×" + mc.modelData.height
-                                                            + (mc.modelData.hz > 0 ? "  ·  " + Math.round(mc.modelData.hz) + " Hz" : "")
-                                                            + "  ·  scale " + mc.modelData.scale
-                                                        color: root.muted
-                                                        font.pixelSize: 12
-                                                        elide: Text.ElideRight
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // ---- open nwg-displays (or how to get it) ----
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 56
-                                        radius: 18
-                                        color: nwgMouse.containsMouse ? Qt.lighter(root.accent, 1.08) : root.accent
-                                        scale: nwgMouse.pressed ? 0.97 : 1
-                                        Behavior on scale { NumberAnimation { duration: root.animMs; easing.type: Easing.OutBack } }
-                                        RowLayout {
-                                            anchors.centerIn: parent
-                                            spacing: 10
-                                            Text { text: ""; color: root.bg; font.family: root.iconFont; font.pixelSize: 17 }
-                                            Text {
-                                                text: root.hasNwgDisplays ? "Open nwg-displays" : "Copy install command"
-                                                color: root.bg
-                                                font.pixelSize: 15
-                                                font.bold: true
-                                            }
-                                        }
-                                        MouseArea {
-                                            id: nwgMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (root.hasNwgDisplays) Quickshell.execDetached(["nwg-displays"]);
-                                                else Quickshell.execDetached(["wl-copy", "sudo pacman -S nwg-displays"]);
-                                            }
-                                        }
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: root.hasNwgDisplays
-                                            ? "Drag your screens into place and change resolution, refresh rate and scale. Press Apply in nwg-displays to save."
-                                            : "nwg-displays isn't installed yet. The button copies: sudo pacman -S nwg-displays"
-                                        color: root.muted
-                                        font.pixelSize: 12
-                                        wrapMode: Text.Wrap
-                                    }
-                                }
-                            }
+                            // ===== Monitors (MonitorSettings.qml) =====
+                            MonitorSettings { theme: root; svc: monSvc }
 
                             // ===== Clipboard history =====
                             ColumnLayout {
